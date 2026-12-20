@@ -73,7 +73,7 @@ function onChange(filePath) {
 }
 
 console.log("[ship:watch] Fast mode: commit/push ~3s after save, deploy background");
-console.log("[ship:watch] Live URL: https://hrms-two-kappa.vercel.app");
+console.log("[ship:watch] Live URL: https://hrms-gilt-mu.vercel.app");
 console.log("[ship:watch] Keep this terminal open while you edit.\n");
 
 for (const dir of WATCH_DIRS) {

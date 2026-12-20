@@ -11,7 +11,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const SHIP_DIR = resolve(ROOT, ".ship");
 const DEPLOY_META = resolve(SHIP_DIR, "deploy-meta.json");
 const RUN_DEPLOY = resolve(ROOT, "scripts/run-deploy.mjs");
-const LIVE_URL = "https://hrms-two-kappa.vercel.app";
+const LIVE_URL = "https://hrms-gilt-mu.vercel.app";
 
 function run(cmd, args, opts = {}) {
   return spawnSync(cmd, args, {

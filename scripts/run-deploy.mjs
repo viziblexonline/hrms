@@ -63,7 +63,7 @@ const ok =
 
 log(
   ok
-    ? `[ok] live https://hrms-two-kappa.vercel.app`
+    ? `[ok] live https://hrms-gilt-mu.vercel.app`
     : `[fail] exit ${result.status}`
 );
 

@@ -14,7 +14,7 @@ npm run ship:watch
    - `git commit` + `git push` **turant**
    - Vercel deploy **background** mein (wait nahi)
 4. Live site usually **~40–60s** baad update (Vercel build)  
-   https://hrms-two-kappa.vercel.app
+   https://hrms-gilt-mu.vercel.app
 
 `.env.local` commit nahi hota. Deploy log: `.ship/deploy.log`
 
