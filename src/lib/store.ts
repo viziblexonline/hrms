@@ -112,6 +112,10 @@ export function saveData(data: AppData) {
   if (typeof window === "undefined") return;
   localStorage.setItem(DATA_KEY, JSON.stringify(data));
   window.dispatchEvent(new Event("hrms-data-updated"));
+  // Live sync to other open browsers (WebSocket hub)
+  void import("./socket-client").then(({ broadcastDataSync, isApplyingRemoteData }) => {
+    if (!isApplyingRemoteData()) broadcastDataSync(data);
+  });
   // Cloud sync when Supabase is configured (fire-and-forget)
   void import("./supabase/config").then(({ isSupabaseConfigured }) => {
     if (!isSupabaseConfigured()) return;

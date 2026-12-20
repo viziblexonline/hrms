@@ -18,12 +18,24 @@ Role-based app for Quran Hifz progress, revision, assessments, meetings, and lis
 - Next.js 14 (App Router) + TypeScript + Tailwind
 - Supabase (Auth + Postgres)
 - Framer Motion, Lucide
+- Vitest unit tests
+- WebSocket + TCP socket realtime sync (attendance / classes / live presence)
 
 ## Quick start (local demo)
 
 ```bash
 npm install
 npm run dev
+```
+
+`npm run dev` starts Next.js **plus** realtime sockets:
+- WebSocket: `ws://localhost:3000/ws`
+- TCP sockets: `localhost:4001` (newline JSON)
+
+Unit tests:
+
+```bash
+npm test
 ```
 
 Demo accounts (localStorage mode only):

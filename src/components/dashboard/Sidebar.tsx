@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { Logo } from "../Logo";
 import { LanguageSwitcher } from "../LanguageSwitcher";
+import { LiveSocketBadge } from "../LiveSocketBadge";
 import { useAuth } from "@/lib/auth-context";
 import { useI18n } from "@/lib/i18n";
 import { Role } from "@/lib/types";
@@ -171,7 +172,10 @@ export function MobileTopBar({ onMenu }: { onMenu: () => void }) {
         <LayoutDashboard className="h-5 w-5" />
       </button>
       <Logo showSubtitle={false} href="/dashboard" />
-      <LanguageSwitcher variant="compact" />
+      <div className="flex items-center gap-2">
+        <LiveSocketBadge compact />
+        <LanguageSwitcher variant="compact" />
+      </div>
     </div>
   );
 }

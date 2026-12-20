@@ -4,6 +4,7 @@ import { Bell, Search } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { interpolate, useI18n } from "@/lib/i18n";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { LiveSocketBadge } from "@/components/LiveSocketBadge";
 
 export function TopBar({ title, subtitle }: { title?: string; subtitle?: string }) {
   const { user } = useAuth();
@@ -40,6 +41,7 @@ export function TopBar({ title, subtitle }: { title?: string; subtitle?: string 
         )}
       </div>
       <div className="flex items-center gap-3">
+        <LiveSocketBadge />
         <LanguageSwitcher className="hidden sm:block" />
         <div className="relative hidden md:block">
           <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-mute" />

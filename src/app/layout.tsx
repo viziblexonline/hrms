@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Fraunces, Noto_Naskh_Arabic, Outfit } from "next/font/google";
 import { AuthProvider } from "@/lib/auth-context";
+import { SocketProvider } from "@/lib/socket-context";
 import { LanguageProvider } from "@/lib/i18n";
 import "./globals.css";
 
@@ -37,7 +38,9 @@ export default function RootLayout({
         className={`${sans.variable} ${display.variable} ${arabic.variable} font-sans antialiased text-ink`}
       >
         <LanguageProvider>
-          <AuthProvider>{children}</AuthProvider>
+          <AuthProvider>
+            <SocketProvider>{children}</SocketProvider>
+          </AuthProvider>
         </LanguageProvider>
       </body>
     </html>
