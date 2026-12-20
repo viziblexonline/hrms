@@ -40,7 +40,7 @@ let state: SocketState = {
 const listeners = new Set<Listener>();
 
 function emit() {
-  for (const fn of listeners) fn(state);
+  listeners.forEach((fn) => fn(state));
 }
 
 function setState(patch: Partial<SocketState>) {
