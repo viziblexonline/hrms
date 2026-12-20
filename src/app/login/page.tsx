@@ -24,10 +24,12 @@ function LoginForm() {
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState(
     search.get("error") === "auth_callback_failed"
-      ? "Google sign-in failed. Check Supabase Google provider settings."
-      : search.get("error") === "supabase_not_configured"
-        ? "Supabase is not configured yet."
-        : ""
+      ? "Google sign-in failed. Add this site’s /api/auth/google/callback URL in Google Cloud OAuth redirect URIs."
+      : search.get("error") === "google_not_configured"
+        ? "Google Client ID / Secret missing in environment."
+        : search.get("error") === "supabase_not_configured"
+          ? "Supabase is not configured yet."
+          : ""
   );
   const [loading, setLoading] = useState(false);
 

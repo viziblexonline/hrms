@@ -7,8 +7,10 @@ import { motion } from "framer-motion";
 
 export function GoogleSignInButton({
   label = "Continue with Google · HRMS",
+  role = "student",
 }: {
   label?: string;
+  role?: "student" | "teacher";
 }) {
   const { loginWithGoogle, supabaseEnabled } = useAuth();
   const [loading, setLoading] = useState(false);
@@ -17,7 +19,7 @@ export function GoogleSignInButton({
   const onClick = async () => {
     setLoading(true);
     setError("");
-    const result = await loginWithGoogle();
+    const result = await loginWithGoogle(role);
     setLoading(false);
     if (!result.ok) {
       setError(result.error || "Google sign-in failed");
@@ -36,15 +38,11 @@ export function GoogleSignInButton({
         <GoogleIcon />
         {loading ? "Redirecting…" : label}
       </motion.button>
-      {supabaseEnabled ? (
-        <p className="text-center text-[11px] text-ink-mute">
-          After Google sign-in, HRMS emails you from {APP_SUPPORT_EMAIL}.
-        </p>
-      ) : (
-        <p className="text-center text-[11px] text-amber-700">
-          Google login activates after Supabase + Google Client ID setup.
-        </p>
-      )}
+      <p className="text-center text-[11px] text-ink-mute">
+        {supabaseEnabled
+          ? `After Google sign-in, HRMS emails you from ${APP_SUPPORT_EMAIL}.`
+          : "Google sign-in uses your Google account directly while cloud auth is offline."}
+      </p>
       {error && (
         <p className="rounded-xl bg-rose-50 px-3 py-2 text-center text-xs text-rose-700">
           {error}

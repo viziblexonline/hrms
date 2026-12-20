@@ -15,7 +15,6 @@ import {
   setSession,
 } from "./store";
 import { SessionUser } from "./types";
-import { isSupabaseConfigured } from "./supabase/config";
 import { tryCreateClient } from "./supabase/client";
 import {
   fetchAppDataFromSupabase,
@@ -41,7 +40,7 @@ interface AuthContextValue {
     name: string;
     role: "student" | "teacher";
   }) => Promise<{ ok: boolean; error?: string }>;
-  loginWithGoogle: () => Promise<{ ok: boolean; error?: string }>;
+  loginWithGoogle: (role?: "student" | "teacher") => Promise<{ ok: boolean; error?: string }>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
 }
@@ -73,7 +72,37 @@ function profileToSession(profile: {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [loading, setLoading] = useState(true);
-  const supabaseEnabled = isSupabaseConfigured();
+  const [supabaseEnabled, setSupabaseEnabled] = useState(false);
+
+  const applyLocalUser = useCallback((sessionUser: SessionUser) => {
+    setSession(sessionUser);
+    setUser(sessionUser);
+    upsertDirectoryUser({
+      id: sessionUser.id,
+      name: sessionUser.name,
+      email: sessionUser.email,
+      role: sessionUser.role,
+      className: sessionUser.className,
+      classId: sessionUser.classId,
+      teacherId: sessionUser.teacherId,
+    });
+  }, []);
+
+  const readLocalAuthSession = useCallback(async () => {
+    try {
+      const res = await fetch("/api/auth/session", { credentials: "include" });
+      const json = (await res.json().catch(() => null)) as { user?: SessionUser | null } | null;
+      if (json?.user) {
+        applyLocalUser(json.user);
+        return json.user;
+      }
+    } catch {
+      /* ignore */
+    }
+    const local = getSession();
+    setUser(local);
+    return local;
+  }, [applyLocalUser]);
 
   const hydrateFromSupabase = useCallback(async () => {
     const supabase = tryCreateClient();
@@ -152,17 +181,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await hydrateFromSupabase();
       return;
     }
-    setUser(getSession());
-  }, [hydrateFromSupabase, supabaseEnabled]);
+    await readLocalAuthSession();
+  }, [hydrateFromSupabase, readLocalAuthSession, supabaseEnabled]);
 
   useEffect(() => {
     let mounted = true;
+    let unsubscribe = () => {};
+
     (async () => {
       try {
-        if (supabaseEnabled) {
+        const statusRes = await fetch("/api/auth/status", { cache: "no-store" });
+        const status = (await statusRes.json().catch(() => null)) as {
+          supabaseReachable?: boolean;
+        } | null;
+        const reachable = Boolean(status?.supabaseReachable);
+        if (!mounted) return;
+        setSupabaseEnabled(reachable);
+
+        if (reachable) {
           await hydrateFromSupabase();
+          const supabase = tryCreateClient();
+          const { data: sub } =
+            supabase?.auth.onAuthStateChange(async (event) => {
+              if (event === "SIGNED_OUT") {
+                setSession(null);
+                setUser(null);
+                return;
+              }
+              if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
+                await hydrateFromSupabase();
+              }
+            }) || { data: { subscription: null } };
+          unsubscribe = () => sub.subscription?.unsubscribe();
         } else {
-          setUser(getSession());
+          await readLocalAuthSession();
         }
       } finally {
         if (mounted) setLoading(false);
@@ -175,26 +227,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener("hrms-session-updated", onUpdate);
     window.addEventListener("storage", onUpdate);
 
-    const supabase = tryCreateClient();
-    const { data: sub } =
-      supabase?.auth.onAuthStateChange(async (event) => {
-        if (event === "SIGNED_OUT") {
-          setSession(null);
-          setUser(null);
-          return;
-        }
-        if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
-          await hydrateFromSupabase();
-        }
-      }) || { data: { subscription: null } };
-
     return () => {
       mounted = false;
       window.removeEventListener("hrms-session-updated", onUpdate);
       window.removeEventListener("storage", onUpdate);
-      sub.subscription?.unsubscribe();
+      unsubscribe();
     };
-  }, [hydrateFromSupabase, supabaseEnabled]);
+  }, [hydrateFromSupabase, readLocalAuthSession, supabaseEnabled]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -203,33 +242,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       supabaseEnabled,
       login: async (email, password) => {
         if (supabaseEnabled) {
-          const supabase = tryCreateClient();
-          if (!supabase) return { ok: false, error: "Supabase not configured." };
-          const { error } = await supabase.auth.signInWithPassword({
-            email,
-            password,
-          });
-          if (!error) {
-            await hydrateFromSupabase();
-            await fetch("/api/auth/notify", {
-              method: "POST",
-              credentials: "include",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                kind: "login",
-                email,
-                name: email.split("@")[0],
-              }),
-            }).catch(() => undefined);
-            return { ok: true };
+          try {
+            const supabase = tryCreateClient();
+            if (!supabase) return { ok: false, error: "Supabase not configured." };
+            const { error } = await supabase.auth.signInWithPassword({
+              email,
+              password,
+            });
+            if (!error) {
+              await hydrateFromSupabase();
+              await fetch("/api/auth/notify", {
+                method: "POST",
+                credentials: "include",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  kind: "login",
+                  email,
+                  name: email.split("@")[0],
+                }),
+              }).catch(() => undefined);
+              return { ok: true };
+            }
+            const local = doLogin(email, password);
+            if (local) {
+              setUser(local);
+              return { ok: true };
+            }
+            return { ok: false, error: error.message };
+          } catch {
+            /* Supabase host down — use local demo auth */
           }
-          // Demo seed accounts still work if not yet in Supabase Auth
-          const local = doLogin(email, password);
-          if (local) {
-            setUser(local);
-            return { ok: true };
-          }
-          return { ok: false, error: error.message };
         }
         const session = doLogin(email, password);
         if (!session) return { ok: false, error: "Invalid email or password." };
@@ -238,6 +280,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       },
       signup: async ({ email, password, name, role }) => {
         if (supabaseEnabled) {
+          try {
           // Server signup confirms email immediately (no "Email not confirmed" on login)
           const serverRes = await fetch("/api/auth/signup", {
             method: "POST",
@@ -315,36 +358,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
           await hydrateFromSupabase();
           return { ok: true };
+          } catch {
+            /* fall through to local signup */
+          }
         }
-        // Local fallback uses store.registerUser via dynamic import pattern
         const { registerUser } = await import("./store");
         const result = registerUser({ name, email, password, role });
         if (!result.ok) return { ok: false, error: result.error };
         setUser(result.user);
         return { ok: true };
       },
-      loginWithGoogle: async () => {
-        if (!supabaseEnabled) {
-          return {
-            ok: false,
-            error:
-              "Google Sign-In needs Supabase. Add NEXT_PUBLIC_SUPABASE_URL / ANON_KEY and enable Google provider.",
-          };
-        }
-        const supabase = tryCreateClient();
-        if (!supabase) return { ok: false, error: "Supabase not configured." };
+      loginWithGoogle: async (role = "student") => {
+        if (supabaseEnabled) {
+          const supabase = tryCreateClient();
+          if (!supabase) return { ok: false, error: "Supabase not configured." };
 
-        const { error } = await supabase.auth.signInWithOAuth({
-          provider: "google",
-          options: {
-            redirectTo: `${window.location.origin}/auth/callback`,
-            queryParams: {
-              access_type: "offline",
-              prompt: "select_account consent",
+          const { error } = await supabase.auth.signInWithOAuth({
+            provider: "google",
+            options: {
+              redirectTo: `${window.location.origin}/auth/callback`,
+              queryParams: {
+                access_type: "offline",
+                prompt: "select_account consent",
+              },
             },
-          },
-        });
-        if (error) return { ok: false, error: error.message };
+          });
+          if (error) return { ok: false, error: error.message };
+          return { ok: true };
+        }
+
+        window.location.href = `/api/auth/google?role=${role}`;
         return { ok: true };
       },
       logout: async () => {
@@ -352,6 +395,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const supabase = tryCreateClient();
           await supabase?.auth.signOut();
         }
+        await fetch("/api/auth/session", {
+          method: "DELETE",
+          credentials: "include",
+        }).catch(() => undefined);
         doLogout();
         setUser(null);
       },

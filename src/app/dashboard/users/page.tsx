@@ -103,7 +103,34 @@ export default function UsersPage() {
       | null;
 
     if (!res?.ok || !json?.ok) {
-      setError(json?.error || "Could not create login account.");
+      const cloudDown = !res || res.status === 403 || res.status === 503;
+      if (!cloudDown) {
+        setError(json?.error || "Could not create login account.");
+        return;
+      }
+      const nextLocal: User = {
+        id: `u-${Date.now()}`,
+        name: form.name.trim(),
+        email: form.email.trim().toLowerCase(),
+        password: form.password,
+        role: form.role,
+        phone: form.phone.trim() || undefined,
+        className: form.className.trim() || undefined,
+        active: true,
+        createdAt: new Date().toISOString(),
+      };
+      saveData({ ...data, users: [...data.users, nextLocal] });
+      setMessage(
+        `${form.role === "teacher" ? "Teacher" : form.role === "admin" ? "Admin" : "Student"} created locally. They can log in with this email/password.`
+      );
+      setForm({
+        name: "",
+        email: "",
+        password: defaultPasswordFor("student"),
+        role: "student",
+        phone: "",
+        className: "",
+      });
       return;
     }
 

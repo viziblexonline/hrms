@@ -114,7 +114,7 @@ export default function SignupPage() {
           </p>
 
           <div className="mt-5">
-            <GoogleSignInButton />
+            <GoogleSignInButton role={role} />
           </div>
 
           <div className="my-5 flex items-center gap-3 text-xs text-ink-mute">
